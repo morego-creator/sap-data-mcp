@@ -136,6 +136,10 @@ The offline regressions in `tests/` run against SAP-shaped fixtures and never lo
 
 To add an RFC function, first confirm that it is a standard read-only function, then add it to `READ_ONLY_FUNCTIONS`; the connector rejects any function that is not on the list.
 
+## Custom work and support
+
+Need it connected to your own SAP landscape, extended for your business scenarios, or help with deployment and troubleshooting? [Open an issue](https://github.com/w1ccc/sap-data-mcp/issues/new) to get in touch. Custom development and support are available.
+
 ## Disclaimer
 
 Independent open-source project, not affiliated with or endorsed by SAP SE. SAP, S/4HANA and other SAP product names are trademarks of SAP SE. Business data in the promo film is fictional.

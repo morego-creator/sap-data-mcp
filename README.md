@@ -136,6 +136,10 @@ sap-data-mcp/
 
 新增 RFC 函数时，先确认它是标准只读函数，再加入 `READ_ONLY_FUNCTIONS`；不在名单上的函数会被 Connector 直接拒绝。
 
+## 定制与支持
+
+需要接入你自己的 SAP 系统、增加业务场景，或者需要部署和排错支持？欢迎[提一个 issue](https://github.com/w1ccc/sap-data-mcp/issues/new) 联系我，可以提供定制开发和技术支持。
+
 ## 声明
 
 独立开源项目，与 SAP SE 无隶属关系，也未获其认可。SAP、S/4HANA 及其他 SAP 产品名称是 SAP SE 的商标。宣传片中的业务数据为演示虚构。
