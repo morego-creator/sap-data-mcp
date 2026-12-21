@@ -23,6 +23,8 @@ IGNORED = (
     "private_cloud/rfc/dev_rfc.log",
     "dev_rfc.log",
     "private_cloud/rfc/config/allowed_tables.local",
+    "mock_sap_odata/.local/mock-ca.pem",
+    "mock_sap_odata/.local/mock-ca.key",
 )
 
 TRACKED = (
@@ -48,6 +50,7 @@ class Gitignore(unittest.TestCase):
             "*.jsonl",
             "dev_rfc.log",
             "allowed_tables.local",
+            "mock_sap_odata/.local/",
         ):
             self.assertIn(pattern, text)
 

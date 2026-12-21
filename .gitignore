@@ -32,6 +32,9 @@ dev_rfc.log
 !**/logs/**/
 !**/logs/README.md
 
+# Local demo CA created by mock_sap_odata (never a production key).
+mock_sap_odata/.local/
+
 # Local SAP system settings, table-allowlist overrides and certificates.
 # SAP_SYSTEM_INFO.example stays tracked; every other SAP_SYSTEM_INFO* does not.
 **/config/SAP_SYSTEM_INFO*

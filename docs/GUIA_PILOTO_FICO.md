@@ -12,6 +12,7 @@ El upstream publica un servidor MCP de solo lectura. Este fork mantiene ese lím
 | Leer código ABAP | La tool `read_program_source` llama a `RPY_PROGRAM_READ` (equivalente a SE38 en visualización). | Tool eliminada. `RPY_PROGRAM_READ` tampoco está en la allowlist de funciones. |
 | Lectura de tablas | `read_table` y `summarize_table` leen casi cualquier tabla, salvo una denylist de secretos (`USR02`, `RFCDES` y otras). | Se mantiene `_BLOCKED_TABLES` y, además, solo se aceptan las tablas de la allowlist FI/CO. |
 | Ficheros locales | `.gitignore` cubre `.env` y los logs. | También `**/.env`, `**/.env.*` (siguen versionados los `*.env.example`), `**/config/SAP_SYSTEM_INFO*`, `**/logs/`, `*.jsonl` y `dev_rfc.log`. |
+| Demo sin SAP | No hay un sistema de prueba en el repositorio. | `mock_sap_odata` sirve un OData HTTPS ficticio en `127.0.0.1`, con CA local. La verificación TLS de hosts remotos no se toca. |
 
 La allowlist por defecto está en `private_cloud/rfc/tools/basis/table_allowlist.py`:
 
@@ -45,7 +46,52 @@ Use RFC (`private_cloud/rfc`, cliente `sap_private_rfc`) solo cuando el caso no 
 
 Hace falta Python 3.12. Los comandos son para Linux o macOS. En Windows PowerShell el intérprete del entorno es `.venv\Scripts\python.exe` y `cp` se sustituye por `Copy-Item`.
 
-### Servidor OData (el del piloto)
+### Cinco minutos en el portátil, sin SAP
+
+Esta demo no abre ninguna conexión con un sistema SAP. Levanta un OData ficticio en `https://127.0.0.1:8443`, solo en el bucle local, con datos de la sociedad **ES10** «Iberia Demo Industrial S.L.» (EUR). El cliente MCP sigue exigiendo HTTPS y comprueba el certificado: el mock genera una CA local y hay que indicarla en `SAP_API_CA_BUNDLE`. Esa CA no sirve para un host remoto, y el código de `shared/odata.py` no desactiva la verificación.
+
+Hace falta `openssl` en el `PATH` (en Windows vale el que instala Git). Una sola vez:
+
+```bash
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+Terminal 1, desde la raíz del repositorio:
+
+```bash
+.venv/bin/python -m mock_sap_odata
+```
+
+El proceso escribe la CA en `private_cloud/odata/config/certs/mock-sap-ca.pem` e imprime el bloque de configuración. Déjelo en marcha.
+
+Terminal 2. Cree `private_cloud/odata/.env` (no se versiona) con exactamente estos valores:
+
+```text
+SAP_API_BASE_URL=https://127.0.0.1:8443
+SAP_API_AUTH=basic
+SAP_API_USERNAME=DEMO
+SAP_API_PASSWORD=iberia-demo
+SAP_API_CLIENT=100
+SAP_API_LANGUAGE=ES
+SAP_API_CA_BUNDLE=config/certs/mock-sap-ca.pem
+```
+
+`DEMO` / `iberia-demo` solo autentican este proceso local. No son un usuario SAP.
+
+Registre el servidor MCP `sap_private_odata` como en la sección siguiente, con `private_cloud/odata/server.py`. En Cursor o Claude Desktop, la primera comprobación es `health_check` y `test_sap_api_connection(service="company_code")`. Después puede preguntar, en español:
+
+1. ¿Qué razón social y moneda tiene la sociedad ES10?
+2. En la sociedad ES10 y el ejercicio 2026, ¿por qué no se ha pagado la factura del proveedor 100002?
+3. De las partidas abiertas de proveedor en ES10 en 2026, ¿cuáles están vencidas y cuáles tienen bloqueo de pago? Distingue el motivo.
+4. ¿Cuál es el saldo de la cuenta de mayor 0040000000 en el ledger 0L de ES10 entre el 2026-01-01 y el 2026-12-31?
+5. ¿Qué centros de coste hay en el área de controlling ES10 y qué activo fijo de la planta de Valencia está ligado a la orden interna ORD-1001?
+
+Los interlocutores de la demo son 100001 Aceros del Turia Demo, 100002 Logística Ebro Demo, 100003 Componentes Atlántico Demo, 200001 Bodegas Duero Demo y 200002 Nordic Retail Demo. El mock no trae números de cuenta bancaria de esos interlocutores: `A_BusinessPartnerBank` existe y está vacío. Los bancos que devuelve son maestros ficticios (Banco Demo Ibérico, Caja Demo Mediterráneo, Demo Bank Frankfurt).
+
+Ctrl+C en la terminal 1 detiene el mock. Para apuntar el mismo MCP a un S/4HANA de DEV o QAS, sustituya el `.env` por los datos reales y no reutilice esta CA.
+
+### Servidor OData contra un S/4HANA real
 
 ```bash
 git clone https://github.com/morego-creator/sap-data-mcp.git
@@ -147,4 +193,4 @@ Los tests de `tests/` no inician sesión en SAP:
 python3.12 -m pytest tests
 ```
 
-Cubren, entre otras cosas, que el conector rechaza `INST_EXECUTE_REPORT` y `RPY_PROGRAM_READ`, y que `read_table` / `summarize_table` aceptan `T001` y `BKPF` y rechazan `LFBK`, `PA0001` y `USR02`.
+Cubren, entre otras cosas, que el conector rechaza `INST_EXECUTE_REPORT` y `RPY_PROGRAM_READ`, que `read_table` / `summarize_table` aceptan `T001` y `BKPF` y rechazan `LFBK`, `PA0001` y `USR02`, y que las tools OData de FI/CO leen la sociedad ficticia ES10 del mock local por HTTPS.
