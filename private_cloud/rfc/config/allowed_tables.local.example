@@ -1,0 +1,13 @@
+# Optional additions for read_table and summarize_table.
+# Copy this file to allowed_tables.local (gitignored) or set
+# SAP_TABLE_ALLOWLIST_FILE to a file in this format.
+#
+# One table or view name per line. Blank lines and text after # are ignored.
+# Names in the blocked set (USR02, USH02, USRPWDHISTORY, RFCDES, RSECTAB,
+# RSECACTB, ICFSECPASSWD, SSF_PSE_D, SECSTORE, SAPUSER) are never read, even
+# if they are written here.
+#
+# Do not add partner bank details (LFBK, KNBK, BUT0BK), HR tables (PA*) or
+# user tables (USR*). The pilot default already excludes them.
+#
+# ZFI_OPEN_ITEMS

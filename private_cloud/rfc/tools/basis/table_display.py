@@ -3,6 +3,8 @@
 DDIF_FIELDINFO_GET and RFC_READ_TABLE only read. Table and field names are validated,
 filter values are quoted by this module (no free-form SQL reaches SAP), and tables that
 hold password hashes or stored secrets are refused (GOLDEN_PATH.md, section 11).
+``read_table`` and ``summarize_table`` also require the FI/CO allowlist in
+``table_allowlist.py``. A local override may add tables, but never a blocked one.
 """
 
 import re
@@ -21,6 +23,8 @@ from core.app import (
     validation_error,
     wildcard_match,
 )
+
+from .table_allowlist import effective_allowed_tables
 
 
 _READ = "RFC_READ_TABLE"
@@ -75,12 +79,19 @@ _sorted_rows_supported = True
 # ---------------------------------------------------------------------------
 
 
-def _table_name(value: str) -> str:
+def _table_name(value: str, *, enforce_allowlist: bool = False) -> str:
     name = value.strip().upper()
     if not _NAME.fullmatch(name):
         raise ValueError("table must be a table or view name of up to 30 letters, digits, _ or /.")
     if name in _BLOCKED_TABLES:
         raise ValueError(f"{name} holds password hashes or stored secrets and is not displayed.")
+    if enforce_allowlist and name not in effective_allowed_tables(_BLOCKED_TABLES):
+        raise ValueError(
+            f"{name} is not on the FI/CO table allowlist. "
+            "read_table and summarize_table only read the tables in "
+            "tools/basis/table_allowlist.py. Optional additions belong in "
+            "config/allowed_tables.local. Blocked tables stay refused even if that file names them."
+        )
     return name
 
 
@@ -350,14 +361,15 @@ async def read_table(table: str, fields: str, where: str = "", max_results: int 
     Operators: = <> < <= > >=, LIKE / NOT LIKE (* or % as wildcard), IN / NOT IN, BETWEEN.
     Values are literals and are quoted by the tool: dates as YYYYMMDD, numeric material
     numbers in their 18-digit form with leading zeros. Quantities and amounts come back as
-    text with a leading minus sign. max_results: 1-1000; use offset to page. Tables with
-    password hashes or stored secrets are refused. Find field names with list_table_fields.
+    text with a leading minus sign. max_results: 1-1000; use offset to page. Only tables
+    on the FI/CO allowlist are read. Tables with password hashes or stored secrets are
+    refused even when a local override names them. Find field names with list_table_fields.
     """
     function = _READ
     if not sap_rfc.is_connected:
         return connection_unavailable(function)
     try:
-        name = _table_name(table)
+        name = _table_name(table, enforce_allowlist=True)
         selected = _field_names(fields, "fields")
         lines = _where_lines(where)
     except ValueError as error:
@@ -423,12 +435,14 @@ async def summarize_table(
 
     Matching rows are read (up to max_scan_rows, 1-100000) and summed locally. complete is
     false when more rows matched than were read, so the totals are partial.
+    Only tables on the FI/CO allowlist are scanned. Blocked secret tables are refused
+    even when a local override names them.
     """
     function = _READ
     if not sap_rfc.is_connected:
         return connection_unavailable(function)
     try:
-        name = _table_name(table)
+        name = _table_name(table, enforce_allowlist=True)
         sums = _field_names(sum_fields, "sum_fields")
         groups = _field_names(group_by, "group_by", required=False)
         lines = _where_lines(where)

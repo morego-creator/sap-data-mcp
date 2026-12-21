@@ -52,14 +52,14 @@ Copy-Item .env.example public_cloud\api\.env
 | What you may have tried | The catch | SAP Data MCP |
 |---|---|---|
 | **Looking it up by hand in SAP GUI** (ME23N, MIR4, FBL1N…) | One question takes several T-codes, copying document numbers between screens, and a stop at *"Fill in all required entry fields"* | Ask in plain language; the assistant calls the matching standard read interfaces and answers once |
-| **Writing your own RFC or OData scripts** | Every new question means new code, authentication and paging, and scripts often carry passwords | 412 ready-made read-only tools across the three servers, with authentication and paging handled; credentials stay in a local `.env` |
+| **Writing your own RFC or OData scripts** | Every new question means new code, authentication and paging, and scripts often carry passwords | 410 ready-made read-only tools across the three servers, with authentication and paging handled; credentials stay in a local `.env` |
 | **Giving the assistant an account or API that can write** | One misunderstanding can change data, and afterwards nobody can say what it did | The read-only whitelist is in the code, there is no write capability, and every call goes to the audit log |
 | **Reading database tables directly** | You need to know table structures and field meanings, and raw rows easily miss business rules | Standard business interfaces first (BAPIs, standard OData services, released APIs), so results carry business meaning; the RFC table tools are a read-only supplement |
 
 ### In plain terms, the benefits
 
 - **No T-codes to remember**: ask *"Why hasn't this PO been paid?"* and the assistant looks up the order, the invoice and the supplier's open items itself.
-- **Read-only, so it cannot change data**: every RFC call must pass a whitelist of 99 standard read functions, and the HTTP servers send fixed GET requests (the only POST fetches an OAuth token). Nothing can create, change or post.
+- **Read-only, so it cannot change data**: every RFC call must pass a whitelist of 97 standard read functions, and the HTTP servers send fixed GET requests (the only POST fetches an OAuth token). Nothing can create, change or post.
 - **Passwords never pass through the assistant**: passwords, client secrets and tokens stay in the local `.env` and appear as `[REDACTED]` in errors and logs. No tool accepts credentials, arbitrary URLs or raw OData queries, and TLS verification stays on.
 - **Every lookup on record**: each call is written to `logs/tool_calls_YYYY-MM-DD.jsonl` with its arguments, status, duration and the functions or API paths it used; `get_tool_call_log` reads it back.
 - **Says so when it cannot find something**: every result carries a status of `ok`, `not_found`, `partial` or `error`. An empty list is not a zero balance, a missing authorization is not "no data", and a clearing reference is not proof of payment.
@@ -78,7 +78,7 @@ SAP Data MCP has no permission system of its own: **what it can read is decided 
 - **Private-cloud OData server**: the user's Fiori / Gateway roles decide which services and data it can reach.
 - **Public-cloud API server**: the communication user and its communication arrangements decide which APIs are open.
 
-On top of SAP's authorizations, the server blocks one kind of data: the table tools never read tables that hold password hashes or stored secrets (such as `USR02` and `RFCDES`), even when the user is authorized.
+On top of SAP's authorizations, the server blocks two kinds of data: the table tools never read tables that hold password hashes or stored secrets (such as `USR02` and `RFCDES`), even when the user is authorized, and `read_table` / `summarize_table` accept only the FI/CO pilot allowlist. This fork does not offer tools that display ABAP source or run reports.
 
 Which user, which roles and which system to connect are decisions for whoever deploys the server, according to their own security requirements. The authorizations each RFC tool needs are listed in [private_cloud/rfc/README.md](private_cloud/rfc/README.md#所需-sap-权限) (in Chinese).
 
@@ -86,11 +86,11 @@ Which user, which roles and which system to connect are decisions for whoever de
 
 | Server and client label | Runs against | Route | Read-only tools |
 |---|---|---|---|
-| [`private_cloud/rfc`](private_cloud/rfc/)<br>`sap_private_rfc` | S/4HANA Private Edition or on-premise with RFC; ECC / NetWeaver | RFC/BAPI via PyRFC and the SAP NW RFC SDK | 95, over 99 whitelisted RFC functions |
+| [`private_cloud/rfc`](private_cloud/rfc/)<br>`sap_private_rfc` | S/4HANA Private Edition or on-premise with RFC; ECC / NetWeaver | RFC/BAPI via PyRFC and the SAP NW RFC SDK | 93, over 97 whitelisted RFC functions |
 | [`private_cloud/odata`](private_cloud/odata/)<br>`sap_private_odata` | Private Edition or on-premise systems exposing the standard OData services | OData V2/V4 over HTTPS | 159 (155 business + 4 platform) |
 | [`public_cloud/api`](public_cloud/api/)<br>`sap_public_api` | S/4HANA Cloud Public Edition | Released OData V4/V2 APIs over HTTPS | 158 (154 business + 4 platform) |
 
-Together the three servers register 412 read-only tools (many names are shared between servers) across eight standard areas: MM/IM, PP, SD, WM/EWM, FI, CO, master data / MDG and QM. The RFC server adds Basis and interface monitoring (ST22, SM21, SLG1, SM37, IDocs, qRFC/tRFC/bgRFC queues, Gateway service registration), read-only table and source display, and a runner for reviewed display-only reports. Module-by-module coverage, interface sources and known gaps: [docs/COVERAGE.md](docs/COVERAGE.md).
+Together the three servers register 410 read-only tools (many names are shared between servers) across eight standard areas: MM/IM, PP, SD, WM/EWM, FI, CO, master data / MDG and QM. The RFC server adds Basis and interface monitoring (ST22, SM21, SLG1, SM37, IDocs, qRFC/tRFC/bgRFC queues, Gateway service registration) and read-only table display limited to the FI/CO allowlist. Module-by-module coverage, interface sources and known gaps: [docs/COVERAGE.md](docs/COVERAGE.md). Pilot setup for this fork: [docs/GUIA_PILOTO_FICO.md](docs/GUIA_PILOTO_FICO.md) (Spanish).
 
 ## Example questions
 
@@ -121,6 +121,7 @@ sap-data-mcp/
 
 ## Documentation
 
+- [docs/GUIA_PILOTO_FICO.md](docs/GUIA_PILOTO_FICO.md): FI/CO pilot guide for this fork (Spanish), including what changed versus upstream, the OData-first path and the authorization checklist.
 - [docs/COVERAGE.md](docs/COVERAGE.md): coverage by module, interface choices with official SAP references, and known boundaries.
 - [private_cloud/rfc/README.md](private_cloud/rfc/README.md): RFC tools and the SAP functions behind them, required authorizations and audit-log fields (Chinese).
 - [private_cloud/rfc/docs/GOLDEN_PATH.md](private_cloud/rfc/docs/GOLDEN_PATH.md): RFC setup from Python to the first call (Chinese).

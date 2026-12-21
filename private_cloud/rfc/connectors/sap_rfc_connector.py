@@ -142,12 +142,10 @@ READ_ONLY_FUNCTIONS = frozenset(
         # characters; read_table uses it only when a selection is wider than 512
         # characters. The project owner allowed it on 2026-11-26 (GOLDEN_PATH.md, section 11).
         "/BODS/RFC_READ_TABLE2",
-        # ABAP source display (SE38 display): reads only.
-        "RPY_PROGRAM_READ",
-        # Runs a report and returns its list. It can run any report, so only
-        # tools/basis/report_run.py may call it, and only for the display-only reports
-        # registered in config/reviewed_reports.json (GOLDEN_PATH.md, section 11).
-        "INST_EXECUTE_REPORT",
+        # RPY_PROGRAM_READ (ABAP source) and INST_EXECUTE_REPORT (SA38-style
+        # report execution) are intentionally absent. This fork rejects both
+        # names here, before any RFC call, even when the SAP user is authorized.
+        # See docs/GUIA_PILOTO_FICO.md.
     }
 )
 

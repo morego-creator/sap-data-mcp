@@ -50,10 +50,10 @@ class TableDisplay(unittest.IsolatedAsyncioTestCase):
                                                        matdoc_row("4900004469", "101", "1.000")]}
         where = "werks = 1010; BUDAT BETWEEN 20260814 AND '20260817'; BWART IN 101, 261; MATNR like 4000*; CHARG = 'O''B'"
         with self.sap(return_value=response) as call:
-            data = await self.table.read_table("matdoc", "mblnr, bwart stock_qty", where, max_results=2)
+            data = await self.table.read_table("bkpf", "mblnr, bwart stock_qty", where, max_results=2)
         self.assertEqual(call.call_args.args, ("RFC_READ_TABLE",))
         sent = call.call_args.kwargs
-        self.assertEqual((sent["QUERY_TABLE"], sent["DELIMITER"], sent["GET_SORTED"]), ("MATDOC", "", "X"))
+        self.assertEqual((sent["QUERY_TABLE"], sent["DELIMITER"], sent["GET_SORTED"]), ("BKPF", "", "X"))
         self.assertEqual((sent["ROWSKIPS"], sent["ROWCOUNT"]), (0, 3))
         self.assertEqual(sent["FIELDS"], [{"FIELDNAME": "MBLNR"}, {"FIELDNAME": "BWART"}, {"FIELDNAME": "STOCK_QTY"}])
         lines = [option["TEXT"] for option in sent["OPTIONS"]]
@@ -68,7 +68,7 @@ class TableDisplay(unittest.IsolatedAsyncioTestCase):
 
     async def test_read_table_reports_no_rows_and_keeps_the_offset(self):
         with self.sap(return_value={"FIELDS": MATDOC_COLUMNS, "DATA": []}) as call:
-            data = await self.table.read_table("MATDOC", "MBLNR,BWART,STOCK_QTY", max_results=5000, offset=40)
+            data = await self.table.read_table("BKPF", "MBLNR,BWART,STOCK_QTY", max_results=5000, offset=40)
         self.assertEqual((call.call_args.kwargs["ROWSKIPS"], call.call_args.kwargs["ROWCOUNT"]), (40, 1001))
         self.assertEqual(call.call_args.kwargs["OPTIONS"], [])
         self.assertEqual((data["status"], data["rows"], data["truncated"], data["next_offset"]), ("not_found", [], False, None))
@@ -78,38 +78,44 @@ class TableDisplay(unittest.IsolatedAsyncioTestCase):
             ("USR02", "BNAME", ""),                       # password hashes are refused
             ("SECSTORE", "MANDT", ""),                     # secure storage is refused
             ("SAPUSER", "BNAME", ""),                      # stored RFC logon data is refused
-            ("MATDOC; X", "MBLNR", ""),
-            ("MATDOC", "", ""),
-            ("MATDOC", "MBLNR;", ""),
-            ("MATDOC", "MBLNR", "SELECT * FROM USR02"),
-            ("MATDOC", "MBLNR", "1WERKS = 3"),
-            ("MATDOC", "MBLNR", "WERKS = 'a"),
-            ("MATDOC", "MBLNR", "WERKS = 1010' OR '1' = '1"),
-            ("MATDOC", "MBLNR", "WERKS ="),
-            ("MATDOC", "MBLNR", "BUDAT BETWEEN 20260801"),
-            ("MATDOC", "MBLNR", "WERKSIN 1010"),
-            ("MATDOC", "MBLNR", "HEADER_TXT = " + "x" * 80),
+            ("LFBK", "BANKN", ""),                         # vendor bank details are not allowlisted
+            ("PA0001", "PERNR", ""),                       # HR personnel data is not allowlisted
+            ("MATDOC", "MBLNR", ""),                       # outside the FI/CO allowlist
+            ("BKPF; X", "MBLNR", ""),
+            ("BKPF", "", ""),
+            ("BKPF", "MBLNR;", ""),
+            ("BKPF", "MBLNR", "SELECT * FROM USR02"),
+            ("BKPF", "MBLNR", "1WERKS = 3"),
+            ("BKPF", "MBLNR", "WERKS = 'a"),
+            ("BKPF", "MBLNR", "WERKS = 1010' OR '1' = '1"),
+            ("BKPF", "MBLNR", "WERKS ="),
+            ("BKPF", "MBLNR", "BUDAT BETWEEN 20260801"),
+            ("BKPF", "MBLNR", "WERKSIN 1010"),
+            ("BKPF", "MBLNR", "HEADER_TXT = " + "x" * 80),
         ]
         with self.sap(return_value={}) as call:
             for table, fields, where in cases:
                 with self.subTest(table=table, fields=fields, where=where):
                     data = await self.table.read_table(table, fields, where)
                     self.assertEqual(data["error_type"], "ValidationError", data)
-            self.assertEqual((await self.table.read_table("MATDOC", "MBLNR", offset=-1))["error_type"], "ValidationError")
+            self.assertEqual((await self.table.read_table("BKPF", "MBLNR", offset=-1))["error_type"], "ValidationError")
             self.assertEqual((await self.table.list_table_fields("RFCDES"))["error_type"], "ValidationError")
-            self.assertEqual((await self.table.summarize_table("MATDOC", ""))["error_type"], "ValidationError")
+            self.assertEqual((await self.table.summarize_table("BKPF", ""))["error_type"], "ValidationError")
+            self.assertEqual((await self.table.summarize_table("LFBK", "DMBTR"))["error_type"], "ValidationError")
+            self.assertEqual((await self.table.summarize_table("PA0001", "PERNR"))["error_type"], "ValidationError")
+            self.assertEqual((await self.table.summarize_table("USR02", "BNAME"))["error_type"], "ValidationError")
             self.assertEqual(call.call_count, 0)
 
     async def test_quotes_inside_a_quoted_value_stay_one_literal(self):
         with self.sap(return_value={"FIELDS": MATDOC_COLUMNS, "DATA": []}) as call:
-            await self.table.read_table("MATDOC", "MBLNR", "BKTXT = '1010'' OR ''1'' = ''1'; SGTXT = ''")
+            await self.table.read_table("BKPF", "MBLNR", "BKTXT = '1010'' OR ''1'' = ''1'; SGTXT = ''")
         self.assertEqual([option["TEXT"] for option in call.call_args.kwargs["OPTIONS"]],
                          ["BKTXT = '1010'' OR ''1'' = ''1' AND SGTXT = ''"])
 
     async def test_long_in_list_wraps_at_72_characters_between_values(self):
         materials = [f"0000000400090{index:05d}" for index in range(12)]
         with self.sap(return_value={"FIELDS": MATDOC_COLUMNS, "DATA": []}) as call:
-            await self.table.read_table("MATDOC", "MBLNR", "MATBF NOT IN (" + ", ".join(materials) + ")")
+            await self.table.read_table("BKPF", "MBLNR", "MATBF NOT IN (" + ", ".join(materials) + ")")
         lines = [option["TEXT"] for option in call.call_args.kwargs["OPTIONS"]]
         self.assertGreater(len(lines), 3)
         self.assertTrue(all(len(line) <= 72 for line in lines), lines)
@@ -125,15 +131,15 @@ class TableDisplay(unittest.IsolatedAsyncioTestCase):
             return {"FIELDS": MATDOC_COLUMNS, "DATA": [matdoc_row("1", "101", "5.000")]}
 
         with self.sap(side_effect=fake):
-            first = await self.table.read_table("MATDOC", "MBLNR,BWART,STOCK_QTY")
-            await self.table.read_table("MATDOC", "MBLNR,BWART,STOCK_QTY")
+            first = await self.table.read_table("BKPF", "MBLNR,BWART,STOCK_QTY")
+            await self.table.read_table("BKPF", "MBLNR,BWART,STOCK_QTY")
         self.assertEqual(first["rows"][0]["STOCK_QTY"], "5.000")
         self.assertEqual(["GET_SORTED" in params for params in calls], [True, False, False])
 
     async def test_rfc_errors_keep_the_sap_key_and_add_a_hint(self):
-        with self.sap(side_effect=RfcFailure("NOT_AUTHORIZED", "No authorization for table MATDOC")):
-            data = await self.table.read_table("MATDOC", "MBLNR")
-        self.assertEqual((data["status"], data["error_key"], data["table"]), ("error", "NOT_AUTHORIZED", "MATDOC"))
+        with self.sap(side_effect=RfcFailure("NOT_AUTHORIZED", "No authorization for table BKPF")):
+            data = await self.table.read_table("BKPF", "MBLNR")
+        self.assertEqual((data["status"], data["error_key"], data["table"]), ("error", "NOT_AUTHORIZED", "BKPF"))
         self.assertIn("S_TABU_NAM", data["hint"])
 
     async def test_wide_selection_falls_back_to_bods_read_table2(self):
@@ -147,13 +153,13 @@ class TableDisplay(unittest.IsolatedAsyncioTestCase):
                 raise RfcFailure("DATA_BUFFER_EXCEEDED", "ZDEMO_LOG512")
             if function == "DDIF_FIELDINFO_GET":
                 return {"DFIES_TAB": [{"FIELDNAME": "ID", "INTTYPE": "N"}, {"FIELDNAME": "JSON_DATA", "INTTYPE": "C"}]}
-            self.assertEqual((params["QUERY_TABLE"], params["ROWSKIPS"], params["ROWCOUNT"]), ("ZDEMO_LOG", 0, 101))
+            self.assertEqual((params["QUERY_TABLE"], params["ROWSKIPS"], params["ROWCOUNT"]), ("ACDOCA", 0, 101))
             self.assertNotIn("GET_SORTED", params)
             return {"OUT_TABLE": "TBLOUT2048", "FIELDS": wide_columns,
                     "TBLOUT2048": [{"WA": f"{'1000001':<20}{payload:<1024}"}]}
 
         with self.sap(side_effect=fake):
-            data = await self.table.read_table("ZDEMO_LOG", "ID, JSON_DATA", "ID = 1000001")
+            data = await self.table.read_table("ACDOCA", "ID, JSON_DATA", "ID = 1000001")
         self.assertEqual(calls, ["RFC_READ_TABLE", "DDIF_FIELDINFO_GET", "/BODS/RFC_READ_TABLE2"])
         self.assertEqual((data["status"], data["function"]), ("ok", "/BODS/RFC_READ_TABLE2"))
         self.assertEqual(data["rows"], [{"ID": "1000001", "JSON_DATA": payload}])
@@ -168,7 +174,7 @@ class TableDisplay(unittest.IsolatedAsyncioTestCase):
             return {"DFIES_TAB": [{"FIELDNAME": "JSON_DATA", "INTTYPE": "g"}]}
 
         with self.sap(side_effect=fake):
-            data = await self.table.read_table("ZDEMO_FLOW", "REMARK, NOTE")
+            data = await self.table.read_table("BSEG", "REMARK, NOTE")
         self.assertEqual(data["error_type"], "ValidationError")
         self.assertIn("JSON_DATA", data["error_message"])
         self.assertEqual(calls, ["RFC_READ_TABLE", "DDIF_FIELDINFO_GET"])
@@ -184,7 +190,7 @@ class TableDisplay(unittest.IsolatedAsyncioTestCase):
             return {"FIELDS": columns} if params.get("NO_DATA") == "X" else {"FIELDS": columns, "DATA": rows}
 
         with self.sap(side_effect=fake) as call:
-            data = await self.table.summarize_table("MATDOC", "STOCK_QTY", "BWART", "WERKS = 1010")
+            data = await self.table.summarize_table("BKPF", "STOCK_QTY", "BWART", "WERKS = 1010")
             self.assertEqual(call.call_args.kwargs["ROWCOUNT"], 20001)
             self.assertEqual(call.call_args.kwargs["FIELDS"], [{"FIELDNAME": "BWART"}, {"FIELDNAME": "STOCK_QTY"}])
             self.assertEqual(data["groups"], [{"BWART": "101", "rows": 2, "STOCK_QTY": "10.500"},
@@ -192,18 +198,18 @@ class TableDisplay(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(data["total"], {"rows": 4, "STOCK_QTY": "-27.500"})
             self.assertIn("Totals may mix different units", data["warnings"][0])
             self.assertEqual((data["complete"], data["rows_scanned"]), (True, 4))
-            partial = await self.table.summarize_table("MATDOC", "STOCK_QTY", max_scan_rows=3)
+            partial = await self.table.summarize_table("BKPF", "STOCK_QTY", max_scan_rows=3)
             self.assertEqual((partial["complete"], partial["rows_scanned"], partial["total"]["STOCK_QTY"]),
                              (False, 3, "-28.000"))
             count = call.call_count
-            data = await self.table.summarize_table("MATDOC", "BWART")
+            data = await self.table.summarize_table("BKPF", "BWART")
             self.assertEqual(data["error_type"], "ValidationError")
             self.assertEqual(call.call_count, count + 1)  # only the field metadata was read
             self.assertEqual(call.call_args.kwargs["NO_DATA"], "X")
 
     async def test_summarize_table_splits_local_references_and_omits_mixed_totals(self):
         cases = [
-            ("VBAK", "NETWR", "CURR", "WAERK", ("CNY", "USD")),
+            ("BKPF", "NETWR", "CURR", "WAERK", ("CNY", "USD")),
             ("EKPO", "MENGE", "QUAN", "MEINS", ("EA", "KG")),
         ]
         for table, field, datatype, reference, (first, second) in cases:
@@ -231,7 +237,7 @@ class TableDisplay(unittest.IsolatedAsyncioTestCase):
                 self.assertIn(reference, data["warnings"][0])
 
     async def test_summarize_table_totals_one_currency_across_groups(self):
-        meta = {"FIELDNAME": "NETWR", "DATATYPE": "CURR", "REFTABLE": "VBAK", "REFFIELD": "WAERK"}
+        meta = {"FIELDNAME": "NETWR", "DATATYPE": "CURR", "REFTABLE": "BKPF", "REFFIELD": "WAERK"}
         columns = [column("AUART", 0, 4, "C"), column("WAERK", 4, 5, "C"), column("NETWR", 9, 16, "P")]
         rows = [{"WA": f"{order_type:<4}{'CNY':<5}{amount:>16}"} for order_type, amount in
                 (("OR", "10.00"), ("TA", "2.00"))]
@@ -240,7 +246,7 @@ class TableDisplay(unittest.IsolatedAsyncioTestCase):
             {"DFIES_TAB": [meta]},
             {"FIELDS": columns, "DATA": rows},
         ]) as call:
-            data = await self.table.summarize_table("VBAK", "NETWR", "AUART, WAERK")
+            data = await self.table.summarize_table("BKPF", "NETWR", "AUART, WAERK")
         self.assertEqual(call.call_args.kwargs["FIELDS"],
                          [{"FIELDNAME": "AUART"}, {"FIELDNAME": "WAERK"}, {"FIELDNAME": "NETWR"}])
         self.assertEqual(data["group_by"], ["AUART", "WAERK"])
@@ -275,7 +281,7 @@ class TableDisplay(unittest.IsolatedAsyncioTestCase):
             {"DFIES_TAB": [{"FIELDNAME": "COUNTER", "DATATYPE": "INT4"}]},
             {"FIELDS": columns, "DATA": rows},
         ]):
-            data = await self.table.summarize_table("ZDEMO_COUNTERS", "COUNTER")
+            data = await self.table.summarize_table("AUFK", "COUNTER")
         self.assertEqual(data["group_by"], [])
         self.assertEqual(data["groups"], [{"rows": 2, "COUNTER": "-1"}])
         self.assertEqual(data["total"], {"rows": 2, "COUNTER": "-1"})
@@ -304,9 +310,9 @@ class TableDisplay(unittest.IsolatedAsyncioTestCase):
         from connectors.sap_rfc_connector import READ_ONLY_FUNCTIONS
         with patch.object(self.table, "sap_rfc", SimpleNamespace(is_connected=False)), \
                 patch.object(self.table, "call_rfc") as call:
-            for result in (await self.table.read_table("MATDOC", "MBLNR"),
-                           await self.table.summarize_table("MATDOC", "STOCK_QTY"),
-                           await self.table.list_table_fields("MATDOC")):
+            for result in (await self.table.read_table("T001", "BUKRS"),
+                           await self.table.summarize_table("BKPF", "STOCK_QTY"),
+                           await self.table.list_table_fields("BKPF")):
                 self.assertEqual(result["error_type"], "RFCConnectionUnavailable")
             self.assertEqual(call.call_count, 0)
         self.assertLessEqual({"RFC_READ_TABLE", "DDIF_FIELDINFO_GET", "/BODS/RFC_READ_TABLE2"}, READ_ONLY_FUNCTIONS)
