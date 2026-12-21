@@ -41,7 +41,7 @@ If no SAP Data MCP tools are available, tell the user the server is not connecte
    - OData / public API: `health_check`, then `test_sap_connection` / `test_sap_api_connection(service=...)` for the service you are about to use.
    - `get_server_info` lists the registered tools and, for the HTTP servers, the service catalog.
 2. **Translate the question into business objects.** Identify document numbers, company code, plant, supplier, customer, material and date range. Ask the user only when a required key is truly missing.
-3. **Prefer standard business tools over raw tables.** Use `get_*` / `search_*` tools for purchasing, inventory, production, sales, finance, controlling, quality and warehouse objects. Fall back to `read_table`, `list_table_fields` or `summarize_table` (RFC only) when no business tool covers the question.
+3. **Prefer standard business tools over raw tables.** Use `get_*` / `search_*` tools for purchasing, inventory, production, sales, finance, controlling, quality and warehouse objects. Fall back to `read_table`, `list_table_fields` or `summarize_table` (RFC only) when no business tool covers the question. On this fork, `read_table` and `summarize_table` accept only the FI/CO allowlist in `private_cloud/rfc/tools/basis/table_allowlist.py`.
 4. **Follow the document flow.** Chain lookups the way the process does, e.g. purchase order → PO history (goods receipts, invoice receipts) → supplier invoice → supplier open items.
 5. **Page deliberately.** Lists accept `max_results` and `offset`; say when a result is partial instead of silently truncating.
 6. **Answer, then show the evidence.** Give the answer in one or two sentences, then the key documents, amounts with currency, quantities with unit and dates that support it.
@@ -77,6 +77,8 @@ Exact tool names differ slightly between the three servers; check the available 
 ## Boundaries
 
 - **Read-only.** These tools never create, change, post, release or approve anything. If the user asks for a change, explain what they would do in SAP (T-code or Fiori app) instead of attempting it.
+- This fork does not register `run_report` or `read_program_source`. Do not ask for ABAP source or to execute a report. `INST_EXECUTE_REPORT` and `RPY_PROGRAM_READ` are not on the RFC allowlist.
+- Do not request partner bank details, HR or user tables (`LFBK`, `KNBK`, `BUT0BK`, `PA*`, `USR*`). `read_table` and `summarize_table` reject them.
 - No SAP GUI or Fiori screen automation; only standard RFC functions, OData services and released APIs.
 - What can be read depends on the services activated in the target system and the logon user's authorizations.
 - Every call is written to the server's audit log; `get_tool_call_log` shows what was queried in this session.

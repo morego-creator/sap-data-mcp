@@ -6,7 +6,7 @@ SAP Data MCP is organized first by deployment and then by integration route. Eac
 
 | Provider | Target | Integration | Status |
 |---|---|---|---|
-| [`private_cloud/rfc/`](../private_cloud/rfc/) | S/4HANA Private Edition or On-Premise systems with RFC enabled; ECC / NetWeaver | RFC/BAPI via PyRFC + SAP NW RFC SDK | 95 read-only Tools / 99 fixed RFC functions (table display, source display and a runner for reviewed display-only reports added 2026-11-10) |
+| [`private_cloud/rfc/`](../private_cloud/rfc/) | S/4HANA Private Edition or On-Premise systems with RFC enabled; ECC / NetWeaver | RFC/BAPI via PyRFC + SAP NW RFC SDK | 93 read-only Tools / 97 fixed RFC functions. This fork removes source display and report execution; `read_table` / `summarize_table` accept only the FI/CO allowlist |
 | [`private_cloud/odata/`](../private_cloud/odata/) | Private Edition or On-Premise systems exposing the selected standard services | Explicit OData V2/V4 over HTTPS | 155 business Tools + 4 local/connection Tools |
 | [`public_cloud/api/`](../public_cloud/api/) | S/4HANA Cloud Public Edition | Released OData V4/V2 APIs over HTTPS | 154 business + 4 local/connection Tools |
 

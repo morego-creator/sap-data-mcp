@@ -3,10 +3,16 @@ __pycache__/
 *.py[cod]
 .venv*/
 
-# Local configuration and secrets
+# Local configuration and secrets.
+# Ignore every dotenv file, including nested copies and suffixes
+# (.env.local, .env.production). Keep *.env.example templates tracked.
 .env
-.env.*
+**/.env
+**/.env.*
 !.env.example
+!**/.env.example
+!*.env.example
+!**/*.env.example
 *.key
 *.pem
 *.p12
@@ -15,13 +21,25 @@ __pycache__/
 *password*
 *secret*
 
-# Logs (keep each provider's field description next to its audit logs)
+# Logs and RFC traces. Keep each provider's field description.
 *.log
-**/logs/*
+dev_rfc.log
+**/dev_rfc.log
+*.jsonl
+**/logs/
+**/logs/**
+!**/logs/
+!**/logs/**/
 !**/logs/README.md
 
-# Local SAP system settings and certificates
-private_cloud/rfc/config/SAP_SYSTEM_INFO
+# Local demo CA created by mock_sap_odata (never a production key).
+mock_sap_odata/.local/
+
+# Local SAP system settings, table-allowlist overrides and certificates.
+# SAP_SYSTEM_INFO.example stays tracked; every other SAP_SYSTEM_INFO* does not.
+**/config/SAP_SYSTEM_INFO*
+!**/config/SAP_SYSTEM_INFO.example
+**/config/allowed_tables.local
 private_cloud/rfc/config/systems/
 **/config/certs/
 *.crt

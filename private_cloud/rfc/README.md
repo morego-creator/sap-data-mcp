@@ -8,9 +8,11 @@ RFC 连接的完整成功路径见 [docs/GOLDEN_PATH.md](docs/GOLDEN_PATH.md)。
 
 共 **90 个 Tool / 94 项固定函数白名单**。PP 新增 6 个并扩充生产订单明细；SD 保留原订单 `items` 状态语义，完整数据放 `details`，新增客户读取；经典 WM 4 个、FI 14 个、CO 12 个、QM 3 个工具。FI 本次补资产所选年末金额搜索/明细、总账期间余额；CO 补控制范围搜索/明细、内部订单搜索、订单组明细、利润中心及成本中心组搜索。MDG 主数据复用原有读取；请求元数据使用私有 OData。经典 WM 其余契约和各路线限制见 [docs/COVERAGE.md](../../docs/COVERAGE.md)。
 
-2026-11-10：允许只读查表和只读查看源码，新增 5 个 Tool（`list_table_fields`、`read_table`、`summarize_table`、`read_program_source`、`run_report`）和 4 个函数（`DDIF_FIELDINFO_GET`、`RFC_READ_TABLE`、`RPY_PROGRAM_READ`、`INST_EXECUTE_REPORT`），现共 **95 个 Tool / 98 项固定函数白名单**。18 项本地回归通过。所有 Tool 仍然只读，修改类能力需要用户额外授权；`run_report` 只运行 `config/reviewed_reports.json` 中登记并且审核后源码未改动的只显示报表。
+2026-11-10：允许只读查表和只读查看源码，新增 5 个 Tool（`list_table_fields`、`read_table`、`summarize_table`、`read_program_source`、`run_report`）和 4 个函数（`DDIF_FIELDINFO_GET`、`RFC_READ_TABLE`、`RPY_PROGRAM_READ`、`INST_EXECUTE_REPORT`），当时共 **95 个 Tool / 98 项固定函数白名单**。18 项本地回归通过。所有 Tool 仍然只读，修改类能力需要用户额外授权；`run_report` 只运行 `config/reviewed_reports.json` 中登记并且审核后源码未改动的只显示报表。
 
-2026-11-26：`read_table` 在所选字段超过 512 字符时改用 `/BODS/RFC_READ_TABLE2`（行宽最多 30000，只读，权限检查与 `RFC_READ_TABLE` 相同），用于读取 CHAR 1024 一类的接口日志字段；含 string / xstring 字段的表不走宽读。白名单现为 **99 项**。
+2026-11-26：`read_table` 在所选字段超过 512 字符时改用 `/BODS/RFC_READ_TABLE2`（行宽最多 30000，只读，权限检查与 `RFC_READ_TABLE` 相同），用于读取 CHAR 1024 一类的接口日志字段；含 string / xstring 字段的表不走宽读。白名单当时为 **99 项**。
+
+本 fork（morego-creator，FI/CO 试点）在上游只读边界上再收紧：移除 `read_program_source` 与 `run_report`，并从 `READ_ONLY_FUNCTIONS` 删除 `RPY_PROGRAM_READ` 和 `INST_EXECUTE_REPORT`。`read_table` / `summarize_table` 只读取 `tools/basis/table_allowlist.py` 中的 FI/CO 表；gitignore 的 `config/allowed_tables.local` 可以追加表名，但不能绕过 `_BLOCKED_TABLES`。当前 **93 个 Tool / 97 项函数白名单**。试点步骤见 [docs/GUIA_PILOTO_FICO.md](../../docs/GUIA_PILOTO_FICO.md)。
 
 ## 环境准备（Windows PowerShell）
 
@@ -49,7 +51,7 @@ private_cloud/rfc/
 │   ├── mm/                    Purchasing、Inventory Management
 │   ├── pp/                    Production Order
 │   ├── sd/                    Sales Order
-│   ├── basis/                 RFC 连接、ST22、SM21、SLG1、SM37、表显示、源码显示
+│   ├── basis/                 RFC 连接、ST22、SM21、SLG1、SM37、FI/CO 表显示
 │   └── integration/           IDoc、qRFC/tRFC/bgRFC、Gateway 注册检查
 ├── config/                      当前系统、命名系统配置和 HTTPS 证书
 ├── scripts/                     目标系统切换
@@ -83,9 +85,7 @@ private_cloud/rfc/
 | 经典服务验收单 | `search_service_entry_sheets`、`get_service_entry_sheet` | `BAPI_ENTRYSHEET_GETLIST`、`BAPI_ENTRYSHEET_GETDETAIL` |
 | 批次主数据 | `get_batch` | `BAPI_BATCH_GET_DETAIL` |
 | 库存 | `get_material_stock`、`search_material_stock` | `BAPI_MATERIAL_STOCK_REQ_LIST`（MD04）、`/SPE/MATERIAL_STOCK_READ`（标准 IM 库存地点 / 批次 / 特殊库存） |
-| 表显示（SE16N，只读） | `list_table_fields`、`read_table`、`summarize_table` | `DDIF_FIELDINFO_GET`、`RFC_READ_TABLE` |
-| 源码显示（SE38，只读） | `read_program_source` | `RPY_PROGRAM_READ` |
-| 运行已审核的只显示报表 | `run_report` | `INST_EXECUTE_REPORT`（只限 `config/reviewed_reports.json` 登记的报表）；运行前用 `RFC_READ_TABLE` 读 TRDIR 检查源码是否改动 |
+| 表显示（SE16N，只读，行读取限 FI/CO 白名单） | `list_table_fields`、`read_table`、`summarize_table` | `DDIF_FIELDINFO_GET`、`RFC_READ_TABLE` |
 | ST22 | `list_short_dumps` | `/SDF/GET_DUMP_LOG` |
 | SM21 | `list_system_log` | `/SDF/GET_SYS_LOG` |
 | SLG1 | `search_application_logs`、`get_application_log_messages` | `/SDF/GET_APP_LOG`、`BAPI_APPLICATIONLOG_GETDETAIL` |
@@ -139,11 +139,7 @@ private_cloud/rfc/
 - `/SDF/E2E`（ACTVT 03）：`list_idocs`、`list_trfc_errors`；
 - `S_XMI_PROD`：`list_background_jobs` 的 XMI 登录（`BAPI_XMI_LOGON` / `BAPI_XMI_LOGOFF` 只会在 SAP 的 XMI 日志中记录会话）；
 - 事务码 `/IWFND/MAINT_SERVICE`：`check_odata_services`；
-- `S_TABU_NAM` 或 `S_TABU_DIS`（ACTVT 03）：`read_table`、`summarize_table` 要读的表；
-- `S_DEVELOP`（ACTVT 03）：`read_program_source` 要看的程序；
-- 事务码 `SA38` 以及报表自身的权限：`run_report`。
-
-`run_report` 的限制：只接受 `NAME = value` 和 `NAME IN a, b`（`INST_EXECUTE_REPORT` 只能传“包含、等于”的选择条件）；列表每行超过 256 个字符的部分被 SAP 截掉；不能下钻。新增报表的步骤：先用 `read_program_source` 读完源码，确认只读取业务数据，再把报表、选择字段、审核日期和当时的最后修改日期登记到 `config/reviewed_reports.json`（改登记文件不需要重启 Server）。
+- `S_TABU_NAM`（ACTVT 03），只授给 FI/CO 白名单里的表：`read_table`、`summarize_table`。不要为了查表授予 `S_DEVELOP` 或事务码 `SA38`；本 fork 不读取源码，也不执行报表，`RPY_PROGRAM_READ` 和 `INST_EXECUTE_REPORT` 不在函数白名单中。
 
 查表 Tool 的筛选条件写法：条件之间用 `;` 分隔并以 AND 连接，例如
 `WERKS = 1010; BUDAT BETWEEN 20260801 AND 20260831; BWART IN 101, 261; MATNR LIKE 4000*`。
