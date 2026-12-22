@@ -1,4 +1,4 @@
-"""HTTPS OData mock for the private-cloud FI/CO tools.
+"""HTTPS OData mock for the private-cloud FI/CO, SD and MM tools.
 
 Bind address is loopback only. Certificate verification in shared/odata.py is
 unchanged: point SAP_API_CA_BUNDLE at the CA this process writes.
@@ -253,7 +253,7 @@ def _env_block(port: int) -> str:
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="Local fictitious SAP FI/CO OData server (loopback HTTPS).")
+    parser = argparse.ArgumentParser(description="Local fictitious SAP FI/CO, SD and MM OData server (loopback HTTPS).")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     args = parser.parse_args(argv)
     try:
@@ -265,7 +265,7 @@ def main(argv: list[str] | None = None) -> None:
     destination.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(running.ca_pem, destination)
     sys.stdout.write(
-        "Mock SAP FI/CO OData escuchando en "
+        "Mock SAP FI/CO, SD y MM OData escuchando en "
         f"{running.base_url} (solo 127.0.0.1).\n"
         f"CA escrita en {destination}\n\n"
         "Copie este bloque en private_cloud/odata/.env (no lo suba al repositorio):\n\n"

@@ -4,7 +4,7 @@
 
 `search_mdg_my_change_requests` 只 GET `MDG_MYCR_SRV/ChangeRequests`，复用现有客户端、分页和审计；返回 `data_state=change_request_metadata`。需 MDG 组件、激活服务及 `SAP_MDG_MY_REQ_APP` 相关授权；独立 MDG 按本分支原方式启动独立进程并显式配置。该服务不在公有云分支注册，也不宣称支持暂存、校验执行或审批。
 
-本 fork 可以先不接真实 SAP：在仓库根目录运行 `python -m mock_sap_odata`，按 [docs/GUIA_PILOTO_FICO.md](../../docs/GUIA_PILOTO_FICO.md) 的「Cinco minutos en el portátil, sin SAP」把 `private_cloud/odata/.env` 指到 `https://127.0.0.1:8443`。那是一套虚构的 FI/CO 数据（公司代码 ES10）。证书校验仍然开启，只额外信任本次生成的本地 CA。
+本 fork 可以先不接真实 SAP：在仓库根目录运行 `python -m mock_sap_odata`，按 [docs/GUIA_PILOTO_FICO.md](../../docs/GUIA_PILOTO_FICO.md) 的「Cinco minutos en el portátil, sin SAP」把 `private_cloud/odata/.env` 指到 `https://127.0.0.1:8443`。那是一套虚构的 ES10 数据，含 FI/CO，以及与之勾稽的 SD 订单到收款和 MM 采购到付款 / 库存。证书校验仍然开启，只额外信任本次生成的本地 CA。出库交货服务使用 `API_OUTBOUND_DELIVERY_SRV;v=0002`。
 
 在项目根目录执行：
 

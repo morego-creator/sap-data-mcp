@@ -56,6 +56,9 @@ class APITools(unittest.IsolatedAsyncioTestCase):
                 rows = [{"PurchaseOrder": "4500000001", "Supplier": "123"}]
             elif entity in ("A_PurchaseOrderItem", "PurchaseOrderItem"):
                 rows = [{"PurchaseOrder": "4500000001", "PurchaseOrderItem": "10", "OrderQuantity": "0.000"}]
+            elif entity == "A_PurOrdAccountAssignment":
+                rows = [{"PurchaseOrder": "4500000001", "PurchaseOrderItem": "10",
+                         "AccountAssignmentNumber": "01", "GLAccount": "0060000000", "Quantity": "0.000"}]
             elif entity in ("A_PurchaseRequisitionHeader", "PurchaseReqn"):
                 rows = [{"PurchaseRequisition": "10000001"}]
             elif entity in ("A_PurchaseRequisitionItem", "PurchaseReqnItem"):
@@ -66,6 +69,8 @@ class APITools(unittest.IsolatedAsyncioTestCase):
                 rows = [{"MaterialDocument": "5000000001", "MaterialDocumentItem": "1", "QuantityInEntryUnit": "0.000"}]
             elif entity == "A_MatlStkInAcctMod":
                 rows = [{"Material": "TEST_MATERIAL", "Plant": "1000", "MatlWrhsStkQtyInMatlBaseUnit": "0.000"}]
+            elif entity == "A_MaterialStock":
+                rows = [{"Material": "TEST_MATERIAL", "MaterialBaseUnit": "EA"}]
             elif entity == "A_SupplierInvoice":
                 rows = [{"SupplierInvoice": "5100000001", "FiscalYear": "2026", "InvoiceGrossAmount": "0.00"}]
             elif entity in ("A_SuplrInvcItemPurOrdRef", "A_SupplierInvoiceItemGLAcct"):

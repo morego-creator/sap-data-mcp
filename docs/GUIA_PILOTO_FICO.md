@@ -1,6 +1,6 @@
 # Guía rápida: piloto FI/CO de solo lectura
 
-Puesta en marcha del fork [`morego-creator/sap-data-mcp`](https://github.com/morego-creator/sap-data-mcp) para una demo y un piloto de FI/CO sobre SAP S/4HANA on-premise o Private Cloud. No sustituye el diseño de autorizaciones del cliente: es la lista que Basis y Seguridad pueden revisar antes de conectar un sistema de DEV, sandbox o QAS.
+Puesta en marcha del fork [`morego-creator/sap-data-mcp`](https://github.com/morego-creator/sap-data-mcp) para una demo y un piloto de FI/CO sobre SAP S/4HANA on-premise o Private Cloud. El mismo mock local incluye ya el ciclo SD (pedido de venta → entrega → factura) y el ciclo MM (pedido de compra → entrada de mercancías → factura MIRO → stock), enlazados con las partidas FI de la sociedad ES10. No sustituye el diseño de autorizaciones del cliente: es la lista que Basis y Seguridad pueden revisar antes de conectar un sistema de DEV, sandbox o QAS.
 
 ## Qué cambia respecto a `w1ccc/sap-data-mcp`
 
@@ -48,7 +48,7 @@ Hace falta Python 3.12. Los comandos son para Linux o macOS. En Windows PowerShe
 
 ### Cinco minutos en el portátil, sin SAP
 
-Esta demo no abre ninguna conexión con un sistema SAP. Levanta un OData ficticio en `https://127.0.0.1:8443`, solo en el bucle local, con datos de la sociedad **ES10** «Iberia Demo Industrial S.L.» (EUR). El cliente MCP sigue exigiendo HTTPS y comprueba el certificado: el mock genera una CA local y hay que indicarla en `SAP_API_CA_BUNDLE`. Esa CA no sirve para un host remoto, y el código de `shared/odata.py` no desactiva la verificación.
+Esta demo no abre ninguna conexión con un sistema SAP. Levanta un OData ficticio en `https://127.0.0.1:8443`, solo en el bucle local, con datos de la sociedad **ES10** «Iberia Demo Industrial S.L.» (EUR), ejercicio 2026. Incluye FI/CO y, enlazados con esas partidas, pedidos de venta, entregas, facturas SD, pedidos de compra, movimientos de mercancía, facturas MIRO y stock. El cliente MCP sigue exigiendo HTTPS y comprueba el certificado: el mock genera una CA local y hay que indicarla en `SAP_API_CA_BUNDLE`. Esa CA no sirve para un host remoto, y el código de `shared/odata.py` no desactiva la verificación.
 
 Hace falta `openssl` en el `PATH` (en Windows vale el que instala Git). Una sola vez:
 
@@ -88,6 +88,40 @@ Registre el servidor MCP `sap_private_odata` como en la sección siguiente, con 
 5. ¿Qué centros de coste hay en el área de controlling ES10 y qué activo fijo de la planta de Valencia está ligado a la orden interna ORD-1001?
 
 Los interlocutores de la demo son 100001 Aceros del Turia Demo, 100002 Logística Ebro Demo, 100003 Componentes Atlántico Demo, 200001 Bodegas Duero Demo y 200002 Nordic Retail Demo. El mock no trae números de cuenta bancaria de esos interlocutores: `A_BusinessPartnerBank` existe y está vacío. Los bancos que devuelve son maestros ficticios (Banco Demo Ibérico, Caja Demo Mediterráneo, Demo Bank Frankfurt).
+
+### SD y MM en el mismo mock ES10
+
+Los servicios OData de ventas y compras ya estaban mapeados en `private_cloud/odata`. El mock sirve ahora datos coherentes para preguntar por el flujo completo. En un S/4HANA real hay que activar cada servicio en Gateway y autorizar `S_SERVICE` igual que para FI/CO. El conector sigue siendo de solo lectura: únicamente GET, sin alta ni modificación de pedidos.
+
+| Ciclo | Servicio | Entidades que lee la demo |
+|---|---|---|
+| Maestro de material | `API_PRODUCT_SRV` | `A_Product`, `A_ProductDescription`, `A_ProductPlant` |
+| Pedido de venta | `API_SALES_ORDER_SRV` | `A_SalesOrder`, `A_SalesOrderItem`, `A_SalesOrderHeaderPartner` |
+| Entrega de salida | `API_OUTBOUND_DELIVERY_SRV;v=0002` | `A_OutbDeliveryHeader`, `A_OutbDeliveryItem` |
+| Factura SD | `API_BILLING_DOCUMENT_SRV` | `A_BillingDocument`, `A_BillingDocumentItem` |
+| Pedido de compra | `API_PURCHASEORDER_PROCESS_SRV` | `A_PurchaseOrder`, `A_PurchaseOrderItem`, `A_PurOrdAccountAssignment` |
+| Documento de material | `API_MATERIAL_DOCUMENT_SRV` | `A_MaterialDocumentHeader`, `A_MaterialDocumentItem` |
+| Factura MM / MIRO | `API_SUPPLIERINVOICE_PROCESS_SRV` | `A_SupplierInvoice`, `A_SuplrInvcItemPurOrdRef` |
+| Stock | `API_MATERIAL_STOCK_SRV` | `A_MaterialStock`, `A_MatlStkInAcctMod` |
+
+Plantas de la demo: `ES11` Valencia y `ES12` Barcelona. Organización de ventas y de compras: `ES10`. Materiales ficticios: `IB-ACERO12`, `IB-COMPHID`, `IB-PALLOG`, `IB-VINOGR`, `IB-CAJAEXP`, `IB-JUNTAQI`, `IB-VALVBLK`. Tipos de stock en `A_MatlStkInAcctMod`: `01` libre utilización, `02` control de calidad, `07` bloqueado.
+
+Preguntas de demo, en español, después de `test_sap_api_connection(service="sales_order")` o `service="purchase_order"`:
+
+6. Sigue el pedido de venta `0000001001` de Bodegas Duero Demo (`200001`): entrega, factura SD y partida abierta FI del documento `1400000001`.
+7. ¿Qué pedido de venta de `200001` está entregado solo en parte y todavía no se ha facturado?
+8. ¿Por qué no se ha pagado el pedido `4500002180` de Logística Ebro Demo? Comprueba si hay entrada de mercancías 101 y el bloqueo de pago `A` de la factura `5100000002`.
+9. En el pedido `4500002214` de Componentes Atlántico Demo, ¿la factura `5100000003` trae una diferencia de 500,00 EUR y el bloqueo `P`?
+10. ¿Cuánto stock libre, en calidad y bloqueado hay de `IB-VALVBLK` en la planta `ES12`? ¿Y de `IB-JUNTAQI` en control de calidad en `ES11`?
+
+Trazas que deben poder reconstruirse:
+
+- **O2C Duero:** pedido `0000001001` → entrega `0080001001` → factura `0090001001` → FI-AR `1400000001` (18.150,00 EUR, vencida).
+- **O2C Nordic:** pedido `0000001002` → entrega `0080001002` → factura `0090001002` → FI-AR `1400000002` (9.075,00 EUR).
+- **O2C abierto:** pedido `0000001003` pide 200 PC de `IB-CAJAEXP`; la entrega `0080001003` saca 80 PC y no hay factura.
+- **P2P Aceros:** pedido `4500002101` → entrada 101 `5000002101` → MIRO `5100000001`, sin bloqueo.
+- **P2P Ebro:** pedido `4500002180` sin entrada de mercancías → MIRO `5100000002` con bloqueo `A`.
+- **P2P Atlántico:** pedido `4500002214` → entrada 101 `5000002214` → MIRO `5100000003` con 500,00 EUR de diferencia y bloqueo `P`.
 
 Ctrl+C en la terminal 1 detiene el mock. Para apuntar el mismo MCP a un S/4HANA de DEV o QAS, sustituya el `.env` por los datos reales y no reutilice esta CA.
 
@@ -158,9 +192,9 @@ Alcance: un usuario técnico de **DEV, sandbox o QAS**. No conecte producción p
 
 ### Si el piloto va por OData
 
-1. Active en el Gateway solo los servicios de la lista anterior que la demo vaya a usar (`/IWFND/MAINT_SERVICE` o la transacción equivalente). No active el catálogo completo.
+1. Active en el Gateway solo los servicios de la lista anterior que la demo vaya a usar (`/IWFND/MAINT_SERVICE` o la transacción equivalente). Si la demo incluye SD/MM, active también los servicios de la tabla «SD y MM en el mismo mock ES10». No active el catálogo completo.
 2. Autorice `S_SERVICE` solo para esos servicios (tipo HTTP / `HT`, nombre de servicio concreto). No use un comodín de servicios.
-3. Asigne un rol de **visualización** FI/CO: sociedad, plan de cuentas, cuenta de mayor, documentos contables, centro de coste, centro de beneficio, orden interna y activo fijo, con actividad 03. Sin contabilizar, sin modificar maestros y sin aprobar.
+3. Asigne un rol de **visualización** FI/CO: sociedad, plan de cuentas, cuenta de mayor, documentos contables, centro de coste, centro de beneficio, orden interna y activo fijo, con actividad 03. Si entra SD/MM, el mismo criterio de visualización para pedido de venta, entrega, factura SD, pedido de compra, documento de material, factura MIRO, stock y maestro de material. Sin contabilizar, sin modificar maestros y sin aprobar.
 4. No conceda `S_DEVELOP`. No conceda la transacción `SA38` ni autorización para `INST_EXECUTE_REPORT`. En OData no se usan, y tampoco deben quedar «por si acaso».
 5. Trate `API_BUSINESS_PARTNER` con cuidado por `A_BusinessPartnerBank`.
 
@@ -193,4 +227,4 @@ Los tests de `tests/` no inician sesión en SAP:
 python3.12 -m pytest tests
 ```
 
-Cubren, entre otras cosas, que el conector rechaza `INST_EXECUTE_REPORT` y `RPY_PROGRAM_READ`, que `read_table` / `summarize_table` aceptan `T001` y `BKPF` y rechazan `LFBK`, `PA0001` y `USR02`, y que las tools OData de FI/CO leen la sociedad ficticia ES10 del mock local por HTTPS.
+Cubren, entre otras cosas, que el conector rechaza `INST_EXECUTE_REPORT` y `RPY_PROGRAM_READ`, que `read_table` / `summarize_table` aceptan `T001` y `BKPF` y rechazan `LFBK`, `PA0001` y `USR02`, que las tools OData de FI/CO leen la sociedad ficticia ES10 del mock local por HTTPS, y que las tools SD/MM reconstruyen el ciclo pedido → entrega → factura y el ciclo compra → entrada → MIRO → stock de esa misma sociedad.
