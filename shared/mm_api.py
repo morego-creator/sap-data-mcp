@@ -295,8 +295,22 @@ def create_server(directory: Path, public: bool):
 
     @read_tool
     async def get_purchase_order(purchase_order: str, max_results: int = 100, offset: int = 0) -> dict[str, Any]:
-        """Read a standard purchase order's header and paged items; no history, conditions or schedule expansion."""
-        return await document("purchase_order", key(purchase_order, "purchase_order", 10), "PurchaseOrder", max_results, offset)
+        """Read a standard purchase order's header and paged items; no history, conditions or schedule expansion.
+
+        Private-cloud V2 also returns independently paged account assignments
+        (A_PurOrdAccountAssignment). Public Cloud V4 keeps the previous header
+        and item shape.
+        """
+        number = key(purchase_order, "purchase_order", 10)
+        result = await document("purchase_order", number, "PurchaseOrder", max_results, offset)
+        if result.get("header") and "A_PurOrdAccountAssignment" in client.services["purchase_order"]:
+            try:
+                result["account_assignments"] = await client.rows(
+                    "purchase_order", "A_PurOrdAccountAssignment", [eq("PurchaseOrder", number)], max_results, offset)
+            except (APIError, httpx.HTTPError) as error:
+                result["account_assignments"] = client.failure(error)
+                result["status"] = "partial"
+        return result
 
     @read_tool
     async def get_purchase_order_history(purchase_order: str, max_results: int = 100, offset: int = 0) -> dict[str, Any]:
@@ -361,15 +375,27 @@ def create_server(directory: Path, public: bool):
         Returns SAP InventoryStockType/InventorySpecialStockType codes, quantity,
         base unit and accounting dimensions. No EWM bins, MD04 totals or synthetic
         stock totals are included. Zero quantities are preserved. Results are paged.
+        When a material is supplied, the A_MaterialStock header (base unit) is
+        attached separately and does not replace the quantity rows.
         """
+        material_key = key(material, "material", 40) if material.strip() else ""
         filters = filters_for(
             Plant=key(plant, "plant", 4),
-            Material=key(material, "material", 40) if material.strip() else "",
+            Material=material_key,
             StorageLocation=key(storage_location, "storage_location", 4) if storage_location.strip() else "",
             Batch=key(batch, "batch", 10) if batch.strip() else "",
             InventoryStockType=key(inventory_stock_type, "inventory_stock_type", 2) if inventory_stock_type.strip() else "",
         )
-        return await client.rows("stock", "A_MatlStkInAcctMod", filters, max_results, offset)
+        result = await client.rows("stock", "A_MatlStkInAcctMod", filters, max_results, offset)
+        if material_key and "A_MaterialStock" in client.services["stock"]:
+            try:
+                header = await client.rows("stock", "A_MaterialStock", [eq("Material", material_key)], 1)
+                result["material"] = header["items"][0] if header["items"] else {}
+                if header["status"] != "ok" and result["status"] == "ok":
+                    result["status"] = "partial"
+            except (APIError, httpx.HTTPError) as error:
+                result.update(status="partial", material=client.failure(error))
+        return result
 
     @read_tool
     async def search_supplier_invoices(

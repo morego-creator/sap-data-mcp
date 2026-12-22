@@ -1,4 +1,6 @@
-"""Fictitious Iberia Demo FI/CO data. Nothing here is a real company or bank account.
+"""Fictitious Iberia Demo FI/CO data, plus linked SD/MM rows from ``sd_mm_data``.
+
+Nothing here is a real company or bank account.
 
 Company code ES10, chart CAES, controlling area ES10, ledger 0L, currency EUR.
 Open supplier items in 2026 are 12,500 + 4,800 + 8,600 = 25,900.
@@ -7,6 +9,8 @@ A further 5,000 invoice was cleared, so the payables trial balance credits
 """
 
 from __future__ import annotations
+
+from mock_sap_odata.sd_mm_data import build_sd_mm_rows
 
 COMPANY = "ES10"
 CHART = "CAES"
@@ -438,7 +442,7 @@ def build_rows() -> dict[tuple[str, str], list[dict]]:
         {"BankCountry": "DE", "BankInternalID": "99999999", "BankName": "Demo Bank Frankfurt",
          "SWIFTCode": "DMFTDEFFXXX", "CityName": "Frankfurt", "Country": "DE"},
     ]
-    return {
+    rows = {
         ("API_COMPANYCODE_SRV", "A_CompanyCode"): company,
         ("API_CHARTOFACCOUNTS_SRV", "A_ChartOfAccounts"): chart,
         ("API_CHARTOFACCOUNTS_SRV", "A_ChartOfAccountsText"): chart_text,
@@ -480,3 +484,5 @@ def build_rows() -> dict[tuple[str, str], list[dict]]:
         ("api_fixedasset/srvd_a2x/sap/fixedasset/0001", "FixedAssetValuation"): valuations,
         ("api_bank/srvd_a2x/sap/bank/0001", "Bank"): banks,
     }
+    rows.update(build_sd_mm_rows())
+    return rows
